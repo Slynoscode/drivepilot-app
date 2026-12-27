@@ -1,0 +1,29 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: unzip -q DRIVEPILOT_source.zip
+      - run: echo "$B64" | tr -d '[:space:]' | base64 -d > drivepilot/app/drivepilot.jks
+        env:
+          B64: ${{ secrets.KEYSTORE_B64 }}
+      - run: gradle assembleDebug
+        working-directory: drivepilot
+      - name: Check signing identity
+        run: |
+          "$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)" verify --print-certs drivepilot/app/build/outputs/apk/debug/app-debug.apk | grep 87e2e0d811d9e4c036fd4e6a44cf9f403ee80047f7413e546d94e6d63a03708a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drivepilot-apk
+          path: drivepilot/app/build/outputs/apk/debug/app-debug.apk
